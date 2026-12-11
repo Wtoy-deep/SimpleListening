@@ -1,5 +1,5 @@
 name: audio_app
-description: "A new Flutter project."
+description: "Real-time audio capture and broadcast app."
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -9,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  path_provider: ^2.1.5
+  clipboard: ^0.1.3
 
 dev_dependencies:
   flutter_test:
