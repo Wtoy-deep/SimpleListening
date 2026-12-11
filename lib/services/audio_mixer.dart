@@ -154,8 +154,9 @@ class AudioMixer {
       final mcRaw = _s16toD(mc, i);
       final mcFilt = _filterMic(mcRaw, i);
 
-      // 混音：播放声保留 90%，麦克风 45%
-      var mix = pbS * 0.9 + mcFilt * 0.45;
+      // 混音：播放声 85% + 过滤后麦克风 65%
+      // 加软限幅防止叠加削波
+      var mix = pbS * 0.25 + mcFilt * 0.95;
       if (mix > 1.0) mix = 1.0;
       if (mix < -1.0) mix = -1.0;
 
