@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'services/audio_capture.dart';
 import 'services/audio_server.dart';
 import 'services/audio_recorder.dart';
+import 'services/audio_mixer.dart';
+import 'services/mic_capture.dart';
 
 void main() {
   runApp(const MainApp());
@@ -38,6 +40,8 @@ class AudioHomePage extends StatefulWidget {
 
 class _AudioHomePageState extends State<AudioHomePage> {
   final AudioCaptureService _capture = AudioCaptureService();
+  final MicCaptureService _mic = MicCaptureService();
+  late final AudioMixer _mixer;
   late final AudioBroadcastServer _server;
   late final AudioRecorder _recorder;
 
@@ -45,33 +49,38 @@ class _AudioHomePageState extends State<AudioHomePage> {
   bool _isRecording = false;
   String? _serverUrl;
   String? _localIp;
-  String? _recordingPath;
   int _clientCount = 0;
   Duration _recordingDuration = Duration.zero;
+  DateTime? _recordingStartTime;
   Timer? _durationTimer;
-  String _captureSourceDisplay = 'none';  // 实时显示捕获源
+  String _captureSourceDisplay = 'none';
 
   @override
   void initState() {
     super.initState();
-    _server = AudioBroadcastServer(_capture);
-    _recorder = AudioRecorder(_capture);
+
+    // mixer 绑定播放声和麦克风（默认 passthrough）
+    _mixer = AudioMixer(_capture, _mic);
+    _mixer.start();
+
+    // server 和 recorder 都听 mixer 输出（单一路径，保证同步）
+    _server = AudioBroadcastServer(
+      () => _mixer.audioStream,
+      capturingChecker: () => _capture.isCapturing,
+    );
+    _recorder = AudioRecorder(
+      sourceStream: _mixer.audioStream,
+      isActiveChecker: () => _capture.isCapturing,
+    );
+
     _initLocalIp();
 
     // 监听捕获源变化（比如 Android 用户后来点了 MediaProjection 授权）
     _capture.onSourceChanged.listen((source) {
-      if (mounted) {
-        setState(() => _captureSourceDisplay = source);
-        // 如果之前启动直播时捕获失败，现在捕获成功了 —— 通知用户
-        if (_isLive && source == 'system_playback' && !_capture.isCapturing) {
-          // capture 内部已经 setSource 说明它捕获成功了
-        }
-      }
+      if (mounted) setState(() => _captureSourceDisplay = source);
     });
 
-    // 也监听 isCapturing 变成 true（Android MediaProjection 异步场景）
     _capture.audioStream.listen((_) {
-      // 收到音频数据 → 说明捕获已经在跑了，触发 UI 刷新
       if (mounted && _isLive && _captureSourceDisplay != _capture.captureSource) {
         setState(() => _captureSourceDisplay = _capture.captureSource);
       }
@@ -202,12 +211,13 @@ class _AudioHomePageState extends State<AudioHomePage> {
       return;
     }
 
-    final path = await _recorder.start();
-    if (path == null) {
+    // 1. 启动麦克风捕获
+    final micOk = await _mic.start();
+    if (!micOk) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('❌ 录音启动失败'),
+            content: Text('❌ 麦克风启动失败，请检查录音权限'),
             backgroundColor: Colors.red,
           ),
         );
@@ -215,46 +225,52 @@ class _AudioHomePageState extends State<AudioHomePage> {
       return;
     }
 
-    setState(() {
-      _isRecording = true;
-      _recordingPath = path;
-      _recordingDuration = Duration.zero;
-    });
+    // 2. 开启混音（过滤后的麦克风 + 播放声 → 一起广播）
+    _mixer.enableMic();
 
+    _recordingStartTime = DateTime.now();
+    _recordingDuration = Duration.zero;
     _durationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      final start = _recorder.startTime;
-      if (start != null) {
-        setState(() {
-          _recordingDuration = DateTime.now().difference(start);
-        });
+      final start = _recordingStartTime;
+      if (start != null && mounted) {
+        setState(() => _recordingDuration = DateTime.now().difference(start));
       }
     });
 
+    setState(() => _isRecording = true);
+
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('🎙️ 开始录音: ${path.split('/').last}'),
+        const SnackBar(
+          content: Text('🎙️ 麦克风已开启\n播放声 + 你的声音 一起广播'),
           backgroundColor: Colors.orange,
+          duration: Duration(seconds: 3),
         ),
       );
     }
   }
 
   Future<void> _stopRecording() async {
-    final path = await _recorder.stop();
     _durationTimer?.cancel();
     _durationTimer = null;
+    _recordingStartTime = null;
+
+    // 1. 关闭麦克风混音 → 回到纯播放声广播
+    _mixer.disableMic();
+    // 2. 停麦克风
+    await _mic.stop();
+
     setState(() {
       _isRecording = false;
-      _recordingPath = path;
+      _recordingDuration = Duration.zero;
     });
 
-    if (mounted && path != null) {
+    if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('💾 录音已保存: $path'),
+        const SnackBar(
+          content: Text('🎙️ 麦克风已关闭 → 回到纯播放声广播'),
           backgroundColor: Colors.green,
-          duration: const Duration(seconds: 5),
+          duration: Duration(seconds: 3),
         ),
       );
     }
@@ -271,6 +287,8 @@ class _AudioHomePageState extends State<AudioHomePage> {
     _durationTimer?.cancel();
     _recorder.dispose();
     _server.dispose();
+    _mixer.dispose();
+    _mic.dispose();
     _capture.dispose();
     super.dispose();
   }
@@ -431,14 +449,6 @@ class _AudioHomePageState extends State<AudioHomePage> {
                 ),
               ],
             ),
-            if (_recordingPath != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                '保存位置: $_recordingPath',
-                style: Theme.of(context).textTheme.bodySmall,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
           ],
         ],
       ),

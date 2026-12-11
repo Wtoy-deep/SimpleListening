@@ -4,9 +4,10 @@ import 'package:path_provider/path_provider.dart';
 import 'audio_capture.dart';
 
 /// 录音服务
-/// 将捕获的音频数据保存为 WAV 文件
+/// 将混音后的音频数据保存为 WAV 文件
 class AudioRecorder {
-  final AudioCaptureService captureService;
+  final Stream<List<int>> sourceStream;
+  final bool Function() isActiveChecker;
   RandomAccessFile? _file;
   File? _wavFile;
   bool _isRecording = false;
@@ -16,7 +17,18 @@ class AudioRecorder {
   bool get isRecording => _isRecording;
   DateTime? get startTime => _startTime;
 
-  AudioRecorder(this.captureService);
+  AudioRecorder({
+    required this.sourceStream,
+    required this.isActiveChecker,
+  });
+
+  /// 兼容旧构造：直接从 audio_capture 取流
+  factory AudioRecorder.fromCapture(AudioCaptureService capture) {
+    return AudioRecorder(
+      sourceStream: capture.audioStream,
+      isActiveChecker: () => capture.isCapturing,
+    );
+  }
 
   /// 获取录音文件保存目录
   Future<Directory> _getRecordDir() async {
@@ -31,8 +43,8 @@ class AudioRecorder {
   /// 开始录音
   Future<String?> start() async {
     if (_isRecording) return null;
-    if (!captureService.isCapturing) {
-      stderr.writeln('[AudioRecorder] 音频捕获未启动');
+    if (!isActiveChecker()) {
+      stderr.writeln('[AudioRecorder] 音频源未就绪');
       return null;
     }
 
@@ -49,7 +61,7 @@ class AudioRecorder {
       _startTime = DateTime.now();
 
       // 订阅音频流，写入文件
-      _subscription = captureService.audioStream.listen((data) async {
+      _subscription = sourceStream.listen((data) async {
         if (_isRecording && _file != null) {
           try {
             await _file!.writeFrom(data);

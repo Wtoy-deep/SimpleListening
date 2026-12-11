@@ -9,11 +9,13 @@ import 'audio_capture.dart';
 ///   GET  /stream        - 实时 PCM 音频流（chunked transfer）
 ///   GET  /status        - JSON 状态信息
 class AudioBroadcastServer {
-  final AudioCaptureService captureService;
+  final Stream<List<int>> Function() audioStreamProvider;
+  final bool Function() capturingChecker; // 可选：查询是否正在捕获
   HttpServer? _server;
   bool _isRunning = false;
   final int port;
   final List<WebSocket> _clients = [];
+  StreamSubscription<List<int>>? _audioSub;
 
   bool get isRunning => _isRunning;
   String? get url {
@@ -22,7 +24,12 @@ class AudioBroadcastServer {
     return 'http://${address.host}:${_server!.port}';
   }
 
-  AudioBroadcastServer(this.captureService, {this.port = 8080});
+  AudioBroadcastServer(this.audioStreamProvider, {
+    this.port = 8080,
+    this.capturingChecker = _defaultCapturingChecker,
+  });
+
+  static bool _defaultCapturingChecker() => false;
 
   /// 启动 HTTP 服务器
   Future<bool> start() async {
@@ -92,13 +99,12 @@ class AudioBroadcastServer {
       }));
 
       // 发送历史缓冲数据让客户端快速开始
-      for (final chunk in captureService.getBufferedData()) {
-        socket.add(chunk);
-      }
+      // (mixer 没有历史缓冲，用播放声的；不影响，因为 mixer passthrough 时就是同一份)
+      // 留空—— mixer 本身没有历史缓冲
 
-      // 订阅新数据
+      // 订阅混音后的新数据
       late final StreamSubscription<List<int>> sub;
-      sub = captureService.audioStream.listen((data) {
+      sub = audioStreamProvider().listen((data) {
         if (_clients.contains(socket)) {
           try {
             socket.add(data);
@@ -147,13 +153,10 @@ class AudioBroadcastServer {
     request.response.headers.add('X-Channels', '${AudioCaptureService.channels}');
     request.response.headers.add('X-Bits-Per-Sample', '${AudioCaptureService.bitsPerSample}');
 
-    // 先发送一些历史缓冲
-    for (final chunk in captureService.getBufferedData()) {
-      request.response.add(chunk);
-    }
+    // 先发送一些历史缓冲 —— mixer 没缓冲，跳过
 
     late final StreamSubscription<List<int>> sub;
-    sub = captureService.audioStream.listen((data) {
+    sub = audioStreamProvider().listen((data) {
       try {
         request.response.add(data);
       } catch (_) {
@@ -170,7 +173,7 @@ class AudioBroadcastServer {
   void _serveStatus(HttpRequest request) {
     final status = {
       'isRunning': _isRunning,
-      'capturing': captureService.isCapturing,
+      'capturing': capturingChecker(),
       'clients': _clients.length,
       'audio': {
         'sampleRate': AudioCaptureService.sampleRate,
@@ -314,6 +317,44 @@ class AudioBroadcastServer {
     .btn-play.playing {
       background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
     }
+    .volume-control {
+      margin-top: 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 10px;
+    }
+    .volume-control label {
+      font-size: 13px;
+      color: #bbb;
+      white-space: nowrap;
+      min-width: 48px;
+    }
+    .volume-control input[type="range"] {
+      flex: 1;
+      -webkit-appearance: none;
+      height: 6px;
+      background: rgba(255,255,255,0.15);
+      border-radius: 3px;
+      outline: none;
+    }
+    .volume-control input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      cursor: pointer;
+    }
+    .volume-control .vol-val {
+      font-size: 13px;
+      color: #ddd;
+      font-variant-numeric: tabular-nums;
+      min-width: 36px;
+      text-align: right;
+    }
     .info {
       margin-top: 20px;
       font-size: 12px;
@@ -327,6 +368,11 @@ class AudioBroadcastServer {
     <div class="status" id="status">正在连接...</div>
     <canvas class="visualizer" id="visualizer"></canvas>
     <button class="btn-play" id="playBtn">▶ 开始播放</button>
+    <div class="volume-control">
+      <label for="vol">🔊 音量</label>
+      <input type="range" id="vol" min="0" max="100" value="80">
+      <span class="vol-val" id="volVal">80%</span>
+    </div>
     <div class="info">低延迟实时音频 · WebSocket</div>
   </div>
 
@@ -337,11 +383,23 @@ class AudioBroadcastServer {
     let audioParams = null;
     let scriptNode = null;
     let sourceBuffer = null;
+    let gainNode = null;
 
     const playBtn = document.getElementById('playBtn');
     const statusEl = document.getElementById('status');
     const canvas = document.getElementById('visualizer');
     const ctx = canvas.getContext('2d');
+    const volSlider = document.getElementById('vol');
+    const volVal = document.getElementById('volVal');
+
+    // 音量控制
+    volSlider.addEventListener('input', () => {
+      const v = parseInt(volSlider.value) / 100;
+      volVal.textContent = volSlider.value + '%';
+      if (gainNode) {
+        gainNode.gain.setTargetAtTime(v, audioContext.currentTime, 0.01);
+      }
+    });
 
     function connect() {
       const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -419,7 +477,13 @@ class AudioBroadcastServer {
       // 创建分析器用于可视化
       const analyser = audioContext.createAnalyser();
       analyser.fftSize = 256;
-      scriptNode.connect(analyser);
+
+      // 创建 GainNode 用于独立音量控制
+      gainNode = audioContext.createGain();
+      gainNode.gain.value = parseInt(volSlider.value) / 100;
+
+      scriptNode.connect(gainNode);
+      gainNode.connect(analyser);
       analyser.connect(audioContext.destination);
 
       drawVisualizer(analyser);

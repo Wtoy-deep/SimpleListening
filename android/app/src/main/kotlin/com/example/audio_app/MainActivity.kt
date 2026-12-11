@@ -37,6 +37,12 @@ class MainActivity : FlutterActivity() {
     private var isCapturing = false
     private var eventSink: EventChannel.EventSink? = null
 
+    // 麦克风独立 AudioRecord
+    private var micAudioRecord: AudioRecord? = null
+    private var micThread: Thread? = null
+    @Volatile private var micCapturing = false
+    private var micEventSink: EventChannel.EventSink? = null
+
     private var mediaProjection: MediaProjection? = null
     private var mediaProjectionManager: MediaProjectionManager? = null
 
@@ -70,6 +76,26 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        // ---- 麦克风捕获（独立 MethodChannel + EventChannel）----
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mic_capture")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "startMicCapture" -> startMicAudioRecord(result)
+                    "stopMicCapture" -> stopMicAudioRecord(result)
+                    else -> result.notImplemented()
+                }
+            }
+
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "mic_capture/events")
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    micEventSink = events
+                }
+                override fun onCancel(arguments: Any?) {
+                    micEventSink = null
+                }
+            })
 
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, EVENT_CHANNEL)
             .setStreamHandler(object : EventChannel.StreamHandler {
@@ -332,6 +358,77 @@ class MainActivity : FlutterActivity() {
                     sendCaptureError("需要录音权限才能捕获系统播放声音")
                 }
             }
+        }
+    }
+
+    // ================================================================
+    // 麦克风独立 AudioRecord（混音用）
+    // ================================================================
+
+    fun startMicAudioRecord(result: MethodChannel.Result) {
+        try {
+            if (micCapturing) { result.success(true); return; }
+
+            if (ContextCompat.checkSelfPermission(
+                    this, Manifest.permission.RECORD_AUDIO
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                result.success(false); return;
+            }
+
+            val channelConfig = if (captureChannels == 2)
+                AudioFormat.CHANNEL_IN_STEREO else AudioFormat.CHANNEL_IN_MONO
+            val audioFormat = AudioFormat.ENCODING_PCM_16BIT
+            val minBuf = AudioRecord.getMinBufferSize(captureSampleRate, channelConfig, audioFormat)
+            if (minBuf == AudioRecord.ERROR || minBuf == AudioRecord.ERROR_BAD_VALUE) {
+                result.success(false); return
+            }
+            val bufSize = (minBuf * 4).coerceAtLeast(8192)
+
+            micAudioRecord = AudioRecord(
+                MediaRecorder.AudioSource.MIC,
+                captureSampleRate, channelConfig, audioFormat, bufSize
+            )
+            if (micAudioRecord?.state != AudioRecord.STATE_INITIALIZED) {
+                micAudioRecord?.release(); micAudioRecord = null
+                result.success(false); return
+            }
+
+            micAudioRecord?.startRecording()
+            micCapturing = true
+            micThread = Thread {
+                val buffer = ByteArray(bufSize)
+                while (micCapturing) {
+                    val read = micAudioRecord?.read(buffer, 0, buffer.size) ?: -1
+                    if (read > 0) {
+                        val intList = ArrayList<Int>(read)
+                        for (i in 0 until read) intList.add(buffer[i].toInt() and 0xFF)
+                        runOnUiThread {
+                            try { micEventSink?.success(intList) } catch (_: Exception) {}
+                        }
+                    }
+                }
+            }
+            micThread?.name = "MicOnlyThread"
+            micThread?.start()
+            Log.d(TAG, "麦克风 AudioRecord 启动成功")
+            result.success(true)
+        } catch (e: Exception) {
+            Log.e(TAG, "startMicAudioRecord 失败", e)
+            result.success(false)
+        }
+    }
+
+    fun stopMicAudioRecord(result: MethodChannel.Result) {
+        try {
+            micCapturing = false
+            micThread?.join(1000); micThread = null
+            try { micAudioRecord?.stop() } catch (_: Exception) {}
+            micAudioRecord?.release(); micAudioRecord = null
+            Log.d(TAG, "麦克风 AudioRecord 已停止")
+            result.success(true)
+        } catch (e: Exception) {
+            result.success(false)
         }
     }
 }
