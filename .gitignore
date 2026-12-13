@@ -30,8 +30,16 @@ migrate_working_dir/
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
+# Build artifacts
 /build/
 /coverage/
+# 安装包请上传到 GitHub Releases，不要提交到源码仓库
+*.apk
+*.aab
+*.ipa
+*.dmg
+*.msi
+*.zip
 
 # Symbolication related
 app.*.symbols
@@ -43,6 +51,24 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Android signing —— 绝不提交正式密钥与密码
+**/key.properties
+**/*.jks
+**/*.keystore
+**/*.p12
+**/*.pem
+**/*.key
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+venv*/
+*.spec
+build_py/
+dist_py/
 
 # Widget Preview related
 .widget_preview/

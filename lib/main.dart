@@ -6,6 +6,7 @@ import 'services/audio_server.dart';
 import 'services/audio_recorder.dart';
 import 'services/audio_mixer.dart';
 import 'services/mic_capture.dart';
+import 'settings_page.dart';
 
 void main() {
   runApp(const MainApp());
@@ -296,6 +297,21 @@ class _AudioHomePageState extends State<AudioHomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        actions: [
+          IconButton(
+            tooltip: '设置与开源许可',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const SettingsPage()),
+              );
+            },
+          ),
+        ],
+      ),
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
@@ -325,7 +341,7 @@ class _AudioHomePageState extends State<AudioHomePage> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '捕获系统音频 · 局域网直播 · 本地录音',
+                      '捕获系统音频 · 局域网直播 · 麦克风混音',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: Theme.of(context)
                                 .colorScheme

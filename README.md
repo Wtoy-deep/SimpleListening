@@ -1,4 +1,4 @@
-# Audio App · 局域网实时音频共享
+# SimpleListening · 局域网实时音频共享
 
 基于 Flutter 的跨平台实时音频广播应用。捕获设备**正在播放的声音**，通过局域网以低延迟推送到其他设备的浏览器；可选开启麦克风混音，把人声与设备播放声一起共享。
 
@@ -100,6 +100,7 @@ stateDiagram-v2
 audio_app/
 ├── lib/
 │   ├── main.dart                     # 主界面、状态管理、两个核心按钮
+│   ├── settings_page.dart            # 设置、MIT/第三方许可、隐私与免责声明
 │   └── services/
 │       ├── audio_capture.dart        # 系统播放声捕获（Android / Linux）
 │       ├── mic_capture.dart          # 独立麦克风采集
@@ -392,33 +393,71 @@ pip install numpy sounddevice websocket-client
 
 ---
 
-## 开源协议
+## 开源协议与商用说明
 
-本项目基于 **MIT License** 开源。
+### 本项目协议
 
-```
-MIT License
+本项目自身代码基于 **MIT License** 发布，完整文本见 [LICENSE](LICENSE)。
 
-Copyright (c) 2026 audio_app contributors
+MIT 允许个人与商业使用、修改、复制、分发、再许可和销售，**不要求公开你的修改源码**。唯一核心义务是：在软件副本或重要部分中保留原版权声明与 MIT 许可文本。
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+### MIT、GPL、Apache 等协议怎么选
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+| 协议 | 可否商用 | 修改后是否必须开源 | 典型义务 / 注意点 |
+|------|----------|--------------------|--------------------|
+| **MIT** | ✅ 可以 | ❌ 不要求 | 保留版权与许可声明；无专利授权条款 |
+| **BSD-3-Clause** | ✅ 可以 | ❌ 不要求 | 保留版权/许可/免责声明；不得用贡献者名义背书 |
+| **Apache-2.0** | ✅ 可以 | ❌ 不要求（修改文件需注明） | 保留许可与 NOTICE；含明确专利授权与专利终止条款 |
+| **LGPL-2.1 / LGPL-3.0** | ✅ 可以 | ✅ 仅限 LGPL 库本身的修改 | 允许与闭源应用动态链接/独立进程组合；必须允许用户替换该库，并提供许可/源码获取方式 |
+| **GPL-2.0 / GPL-3.0** | ✅ 可以 | ⚠️ 分发衍生作品时通常要求整体以 GPL 开源 | 与 GPL 代码形成衍生作品并分发时，闭源商用通常不可行；仅内部使用不分发一般不触发源码交付 |
+| **AGPL-3.0** | ✅ 可以 | ⚠️ 通过网络提供服务也可能触发源码提供义务 | 对 SaaS / 网络服务尤其严格，闭源商业产品应重点规避 |
+| **SSPL / 非商业许可 / 自定义“源码可用”协议** | ⚠️ 看具体条款 | ⚠️ 可能限制商业服务 | **不属于标准 OSI 开源协议**，不能仅凭“能看到源码”就认为可商用 |
+| **CC BY-NC 等 NC 条款** | ❌ 通常禁止商业使用 | — | 不要用于代码；素材、图标、文档需单独确认 |
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
+> 没有任何开源协议等于“保证不侵权”或“保证可直接上架”。专利、商标、隐私、音频内容版权、应用商店政策仍需单独处理。
+
+### 本项目依赖的实际协议
+
+详细版权与完整许可文本见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)，App 内也可在 **设置 → 第三方开源许可 / Flutter 开源许可证** 查看。
+
+| 组件 | 用途 / 分发方式 | 协议 |
+|------|------------------|------|
+| 本项目代码 | App、脚本、文档 | MIT |
+| Flutter / Dart | 编译进 App | BSD-3-Clause 及 Dart SDK 第三方许可 |
+| `path_provider` 及平台实现 | 编译进 App（预留录音模块） | BSD-3-Clause |
+| `numpy` | Python 播放器依赖 | BSD-3-Clause 及捆绑组件许可 |
+| `sounddevice` | Python 播放器依赖 | MIT |
+| `websocket-client` | Python 播放器依赖 | Apache-2.0 |
+| PortAudio | sounddevice 可能捆绑的原生库 | MIT 风格许可 |
+| FFmpeg | **外部系统程序，未随项目分发** | 取决于构建：常见 LGPL；启用 GPL 组件后为 GPL；`nonfree` 构建不可自由再分发 |
+| PulseAudio / PipeWire | Linux 系统服务，外部调用 | 以系统发行版与组件协议为准 |
+
+**结论：**
+
+- **Flutter App 自身**：当前直接依赖均为宽松许可（MIT/BSD/Apache 类），没有引入 GPL 代码，可用于闭源商业分发，但必须保留版权与许可声明。
+- **Python 播放器**：依赖为 BSD/MIT/Apache-2.0，可商用；若打包成 exe 分发，必须随包附带这些许可文本、Apache-2.0 全文及 PortAudio 许可。
+- **FFmpeg**：本项目只是调用用户系统中的 `ffmpeg`，没有把它编进 App，因此当前仓库不承担 FFmpeg 二进制再分发义务。**如果你把 FFmpeg 打包进安装包，必须核查构建参数**：优先使用 LGPL 构建并履行对应义务，不要分发 `--enable-nonfree` 版本；GPL 构建的再分发会带来源码开放义务。
+
+### 发布 GitHub 前检查
+
+- [x] 根目录包含 `LICENSE`（MIT）与 `THIRD_PARTY_NOTICES.md`。
+- [x] App 设置页可查看 MIT、第三方声明及 Flutter 许可证。
+- [x] `.gitignore` 已排除密钥库、`key.properties`、Python 虚拟环境与构建产物。
+- [x] `LICENSE` 版权人已设置为 `Wtoy-deep`。
+- [ ] 确认 `assets/app_icon.png` 的来源和商用授权；如使用第三方图标，补充其许可。
+- [ ] 检查 Git 历史中是否曾提交签名密钥、密码、个人隐私地址或其他敏感信息。
+- [ ] 在 GitHub 仓库 Settings 中添加 About、Topics，并确认 License 被识别为 MIT。
+
+### 商业上架前仍需你完成
+
+1. **正式签名**：当前 Android `release` 构建仍使用 debug 签名，只能用于测试，**不能用于正式上架**。请生成自己的 keystore，配置 `key.properties`（已被 `.gitignore` 排除），并妥善备份。
+2. **应用包名**：当前为 `com.example.audio_app`，正式发布前应改为你自己的唯一 applicationId。
+3. **应用名称与图标**：确认不侵犯他人商标/版权。
+4. **隐私政策**：App 涉及麦克风、MediaProjection、局域网传输，上架商店通常需要隐私政策并说明数据用途；本项目不收集、不上传个人数据，但局域网音频流本身无加密、无鉴权。
+5. **安全提示**：默认 `0.0.0.0:8080` 无身份验证，请勿在公共网络使用；商业部署建议增加配对码、TLS 或访问控制。
+6. **内容版权**：共享的音乐、视频等音频内容需有合法授权；本项目许可证不覆盖内容版权。
+7. **目标 SDK 与商店合规**：随 Flutter/Android 更新检查 targetSdk、前台服务类型、通知权限及应用商店最新政策。
+8. **分发 Python 播放器**：若提供打包好的 Windows exe，请把 `THIRD_PARTY_NOTICES.md` 及 numpy / sounddevice / websocket-client / PortAudio 的完整许可一并放入安装包。
 
 ---
 
