@@ -16,6 +16,14 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4  # 添加这一行
 
 flutter:
   uses-material-design: true
+
+# 在文件最底部添加以下配置（注意缩进，不要嵌套在 dev_dependencies 里）
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/app_icon.png"  # 指向你刚才放入的图片路径
+  min_sdk_android: 21

@@ -211,7 +211,7 @@ def main():
                         help="完整 WebSocket 地址，例如 ws://192.168.1.100:8080/ "
                              "（优先级高于 --host/--port）")
     parser.add_argument("--volume", type=float, default=0.1, help="音量 (0.0 到 1.0)")
-    parser.add_argument("--blocksize", type=int, default=4096, help="声卡块大小，默认4096")
+    parser.add_argument("--blocksize", type=int, default=1024, help="声卡块大小，默认1024")
     args = parser.parse_args()
     CURRENT_VOLUME = max(0.0, min(1.0, args.volume))
 
