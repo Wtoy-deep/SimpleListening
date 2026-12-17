@@ -5,7 +5,7 @@ import 'package:flutter/services.dart' show rootBundle;
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
-  static const String appVersion = '0.1.0';
+  static const String appVersion = '0.1.1';
 
   @override
   Widget build(BuildContext context) {
@@ -31,12 +31,23 @@ class SettingsPage extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.description_outlined),
             title: const Text('本项目开源协议'),
-            subtitle: const Text('MIT License'),
+            subtitle: const Text('Apache License 2.0'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _openAssetText(
               context,
-              title: 'MIT License',
+              title: 'Apache License 2.0',
               assetPath: 'LICENSE',
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.assignment_outlined),
+            title: const Text('NOTICE 归属声明'),
+            subtitle: const Text('Apache License 2.0 要求的版权与归属声明'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _openAssetText(
+              context,
+              title: 'NOTICE',
+              assetPath: 'NOTICE',
             ),
           ),
           ListTile(
@@ -52,8 +63,8 @@ class SettingsPage extends StatelessWidget {
           ),
           ListTile(
             leading: const Icon(Icons.balance_outlined),
-            title: const Text('Apache License 2.0 全文'),
-            subtitle: const Text('websocket-client 等组件使用'),
+            title: const Text('Apache License 2.0（第三方组件）'),
+            subtitle: const Text('websocket-client 等依赖使用'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _openAssetText(
               context,
@@ -72,7 +83,7 @@ class SettingsPage extends StatelessWidget {
               applicationVersion: appVersion,
               applicationLegalese:
                   'Copyright (c) 2026 Wtoy-deep\n'
-                  '本项目基于 MIT License 开源。',
+                  '本项目基于 Apache License 2.0 开源。',
             ),
           ),
           const Divider(),
@@ -107,7 +118,7 @@ class SettingsPage extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
-              'MIT License · Copyright © 2026 Wtoy-deep',
+              'Apache License 2.0 · Copyright © 2026 Wtoy-deep',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),

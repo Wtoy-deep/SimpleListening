@@ -1,6 +1,6 @@
 # 第三方开源许可声明 / Third-Party Notices
 
-本文件适用于 `SimpleListening`（开发包名 `audio_app`）项目。项目自身代码以 **MIT License** 发布，版权人为 **Wtoy-deep**，详见根目录 `LICENSE`。
+本文件适用于 `SimpleListening`（开发包名 `audio_app`）项目。项目自身代码以 **Apache License 2.0** 发布，版权人为 **Wtoy-deep**，详见根目录 `LICENSE` 与 `NOTICE`。
 
 本文件按分发方式区分：
 
@@ -172,7 +172,7 @@ THE SOFTWARE.
 - 项目：https://github.com/websocket-client/websocket-client
 - 许可：**Apache License 2.0**
 - 要求：保留版权、许可与 NOTICE（如有）；说明对文件的修改；专利授权与终止条款适用。
-- 完整许可文本：见根目录 [`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt)，或 https://www.apache.org/licenses/LICENSE-2.0.txt 。App 内可在「设置 → Apache License 2.0 全文」查看。
+- 完整许可文本：见 [`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt)（与根目录 [`LICENSE`](LICENSE) 文本相同），或 https://www.apache.org/licenses/LICENSE-2.0.txt 。App 内可在「设置 → Apache License 2.0（第三方组件）」查看。
 
 如果你重新分发 websocket-client 的源码或二进制，必须随附完整 Apache-2.0 许可证；若上游发行包包含 NOTICE 文件，也必须一并保留。
 
@@ -253,7 +253,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 1. 更新 `pubspec.yaml` 与 `lib/settings_page.dart` 中的版本号。
 2. 执行 `flutter pub get`，如依赖有变化，更新本文件与 `pubspec.lock`。
-3. 打开 App → 设置 → 第三方开源许可 / Flutter 开源许可证，确认可正常查看。
+3. 打开 App → 设置 → 本项目开源协议 / NOTICE 归属声明 / 第三方开源许可 / Flutter 开源许可证，确认可正常查看。
 4. 若分发 Python 脚本或其打包版，把 B 节完整许可一并放入分发包。
 5. 若捆绑 FFmpeg，核查 `ffmpeg -buildconf` 并按实际 LGPL/GPL/nonfree 配置履行义务。
 6. 使用自己的正式签名密钥替换 debug 签名；不要把密钥库、密码或 `key.properties` 提交到 GitHub。

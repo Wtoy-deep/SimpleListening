@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
@@ -25,6 +26,10 @@ class AudioCaptureService : Service() {
         const val ACTION_START = "com.example.audio_app.ACTION_START"
         const val ACTION_STOP = "com.example.audio_app.ACTION_STOP"
 
+        /** startForeground() 是否已完成，供 MainActivity 等待服务就绪后再调用 getMediaProjection() */
+        @Volatile
+        var isForeground: Boolean = false
+
         /** 启动前台服务 */
         fun start(context: Context) {
             val intent = Intent(context, AudioCaptureService::class.java)
@@ -38,9 +43,8 @@ class AudioCaptureService : Service() {
 
         /** 停止前台服务 */
         fun stop(context: Context) {
-            val intent = Intent(context, AudioCaptureService::class.java)
-                .setAction(ACTION_STOP)
-            context.startService(intent)
+            isForeground = false
+            context.stopService(Intent(context, AudioCaptureService::class.java))
         }
     }
 
@@ -53,10 +57,27 @@ class AudioCaptureService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> {
-                startForeground(NOTIFICATION_ID, buildNotification("正在捕获系统音频..."))
-                Log.d(TAG, "前台服务已启动")
+                val notification = buildNotification("正在捕获系统音频...")
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        startForeground(
+                            NOTIFICATION_ID,
+                            notification,
+                            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                        )
+                    } else {
+                        startForeground(NOTIFICATION_ID, notification)
+                    }
+                    isForeground = true
+                    Log.d(TAG, "前台服务已启动")
+                } catch (e: Exception) {
+                    Log.e(TAG, "启动前台服务失败", e)
+                    isForeground = false
+                    stopSelf()
+                }
             }
             ACTION_STOP -> {
+                isForeground = false
                 stopSelf()
                 Log.d(TAG, "前台服务已停止")
             }
@@ -67,6 +88,7 @@ class AudioCaptureService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        isForeground = false
         super.onDestroy()
         Log.d(TAG, "AudioCaptureService onDestroy")
     }

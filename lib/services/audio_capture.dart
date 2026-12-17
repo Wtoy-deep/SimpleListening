@@ -61,11 +61,27 @@ class AudioCaptureService {
     }
   }
 
+  /// 应用启动时提前申请 Android 录音权限。
+  /// AudioPlaybackCapture 和麦克风录音都需要 RECORD_AUDIO，
+  /// 这里只申请权限，不会启动麦克风或系统播放声捕获。
+  Future<void> requestStartupPermission() async {
+    if (!_isAndroid) return;
+    try {
+      await _methodChannel.invokeMethod<bool>('requestAudioPermission');
+    } catch (e) {
+      stderr.writeln('[AudioCapture] 启动权限申请失败: $e');
+    }
+  }
+
   // ================================================================
   // Android
   // ================================================================
 
   Future<bool> _startAndroid() async {
+    // 取消上一次残留订阅，避免重复监听/重复推送
+    await _androidDataSub?.cancel();
+    _androidDataSub = null;
+
     final completer = Completer<bool>();
 
     Timer? timeoutTimer;
@@ -76,6 +92,12 @@ class AudioCaptureService {
       }
     }
 
+    // 先启动超时计时，再发起原生调用，避免异常路径遗留定时器
+    timeoutTimer = Timer(const Duration(seconds: 90), () {
+      _lastError = '等待系统音频捕获授权超时';
+      completeSoon(false);
+    });
+
     _androidDataSub = _eventChannel.receiveBroadcastStream().listen((data) {
       if (data == null) return;
 
@@ -84,6 +106,7 @@ class AudioCaptureService {
         if (type == 'status') {
           final started = data['captureStarted'] as bool? ?? false;
           if (started) {
+            _isCapturing = true;
             _setSource(data['captureSource'] as String? ?? 'unknown');
             completeSoon(true);
           } else {
@@ -94,8 +117,12 @@ class AudioCaptureService {
         }
       }
 
-      // 音频数据 → 如果还没完成 completer，认为原生是直接启动成功的场景
-      if (!_isCapturing) completeSoon(true);
+      // 音频数据 → 如果原生是直接启动成功的场景
+      if (!_isCapturing) {
+        _isCapturing = true;
+        if (_captureSource == 'none') _setSource('system_playback');
+        completeSoon(true);
+      }
       final bytes = List<int>.from(data as List);
       _pushData(bytes);
     }, onError: (err) {
@@ -116,13 +143,9 @@ class AudioCaptureService {
       completeSoon(false);
     }
 
-    // 等最多 90 秒让用户点击 MediaProjection 授权弹窗
-    timeoutTimer = Timer(const Duration(seconds: 90), () {
-      _lastError = '等待 MediaProjection 授权超时';
-      completeSoon(false);
-    });
-
+    // 等最多 90 秒让用户完成 RECORD_AUDIO + MediaProjection 系统授权
     final success = await completer.future;
+    timeoutTimer.cancel();
 
     if (success) {
       _isCapturing = true;

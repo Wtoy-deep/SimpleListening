@@ -55,6 +55,7 @@ class _AudioHomePageState extends State<AudioHomePage> {
   DateTime? _recordingStartTime;
   Timer? _durationTimer;
   String _captureSourceDisplay = 'none';
+  String? _captureError;
 
   @override
   void initState() {
@@ -86,6 +87,11 @@ class _AudioHomePageState extends State<AudioHomePage> {
         setState(() => _captureSourceDisplay = _capture.captureSource);
       }
     });
+
+    // 进入软件后提前申请权限，避免首次点击“开启直播”时才弹窗导致首次启动失败
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _capture.requestStartupPermission();
+    });
   }
 
   Future<void> _initLocalIp() async {
@@ -115,13 +121,17 @@ class _AudioHomePageState extends State<AudioHomePage> {
   Future<void> _toggleLive() async {
     if (_isLive) {
       // 停止
-      await _stopRecording();
+      if (_isRecording) {
+        await _stopRecording();
+      }
       await _server.stop();
       await _capture.stop();
       setState(() {
         _isLive = false;
         _serverUrl = null;
         _clientCount = 0;
+        _captureSourceDisplay = 'none';
+        _captureError = null;
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -146,16 +156,22 @@ class _AudioHomePageState extends State<AudioHomePage> {
       setState(() {
         _isLive = true;
         _serverUrl = _server.url;
+        _captureSourceDisplay = 'none';
+        _captureError = null;
       });
       await _initLocalIp();
 
-      // 并行尝试启动音频捕获（Android MediaProjection 可能需要用户点弹窗）
+      // 尝试启动音频捕获（Android 需要先授予 RECORD_AUDIO，再确认 MediaProjection）
       final captureOk = await _capture.start();
 
       if (!captureOk) {
         // 捕获失败 —— 服务器仍然运行，只是目前没有声音
         final err = _capture.lastError ?? '请检查音频权限或音频设备';
         if (mounted) {
+          setState(() {
+            _captureError = err;
+            _captureSourceDisplay = _capture.captureSource;
+          });
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('⚠️ 服务器已开启，但音频捕获未就绪\n$err'),
@@ -167,6 +183,10 @@ class _AudioHomePageState extends State<AudioHomePage> {
       } else {
         final source = _capture.captureSource;
         if (mounted) {
+          setState(() {
+            _captureError = null;
+            _captureSourceDisplay = source;
+          });
           final accessUrl = _localIp != null ? 'http://$_localIp:${_server.port}' : (_serverUrl ?? '');
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -186,8 +206,10 @@ class _AudioHomePageState extends State<AudioHomePage> {
         return '🔊 设备播放声';
       case 'microphone':
         return '🎙️ 麦克风';
+      case 'none':
+        return '未捕获';
       default:
-        return source;
+        return '正在初始化';
     }
   }
 
@@ -472,11 +494,38 @@ class _AudioHomePageState extends State<AudioHomePage> {
   }
 
   Widget _buildSourceRow() {
-    final source = _capture.captureSource;
+    final source = _captureSourceDisplay;
     final isSystemPlayback = source == 'system_playback';
-    final color = isSystemPlayback ? Colors.green : Colors.orange;
-    final icon = isSystemPlayback ? Icons.speaker : Icons.mic;
-    final label = isSystemPlayback ? '🔊 设备播放声' : '🎙️ 麦克风';
+    final isMic = source == 'microphone';
+
+    late final String label;
+    late final IconData icon;
+    late final Color color;
+
+    if (_isRecording) {
+      // 只有点击“开始录音”后才混入麦克风
+      label = isSystemPlayback ? '🔊 播放声 + 🎙️ 麦克风' : '🎙️ 麦克风（等待播放声）';
+      icon = Icons.mic;
+      color = Colors.orange;
+    } else if (isSystemPlayback) {
+      label = '🔊 设备播放声';
+      icon = Icons.speaker;
+      color = Colors.green;
+    } else if (isMic) {
+      // 正常流程不会出现；出现则说明捕获源异常
+      label = '🎙️ 麦克风（异常）';
+      icon = Icons.mic;
+      color = Colors.red;
+    } else if (_captureError != null) {
+      label = '⚠️ 未捕获（检查授权）';
+      icon = Icons.warning_amber;
+      color = Colors.red;
+    } else {
+      // source == 'none' / 'unknown'：等待系统授权，绝不显示成麦克风
+      label = '⏳ 等待系统授权（仅捕获播放声）';
+      icon = Icons.hourglass_top;
+      color = Colors.orange;
+    }
 
     return Row(
       children: [

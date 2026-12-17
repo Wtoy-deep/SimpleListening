@@ -1,7 +1,7 @@
 name: audio_app
 description: "Real-time audio capture and broadcast app."
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.1.1+2
 
 environment:
   sdk: ^3.13.7
@@ -21,6 +21,7 @@ flutter:
   uses-material-design: true
   assets:
     - LICENSE
+    - NOTICE
     - THIRD_PARTY_NOTICES.md
     - LICENSES/Apache-2.0.txt
 

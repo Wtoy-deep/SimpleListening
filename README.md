@@ -100,7 +100,7 @@ stateDiagram-v2
 audio_app/
 ├── lib/
 │   ├── main.dart                     # 主界面、状态管理、两个核心按钮
-│   ├── settings_page.dart            # 设置、MIT/第三方许可、隐私与免责声明
+│   ├── settings_page.dart            # 设置、Apache/第三方许可、隐私与免责声明
 │   └── services/
 │       ├── audio_capture.dart        # 系统播放声捕获（Android / Linux）
 │       ├── mic_capture.dart          # 独立麦克风采集
@@ -397,9 +397,16 @@ pip install numpy sounddevice websocket-client
 
 ### 本项目协议
 
-本项目自身代码基于 **MIT License** 发布，完整文本见 [LICENSE](LICENSE)。
+本项目自身代码基于 **Apache License 2.0** 发布，完整文本见 [LICENSE](LICENSE)，版权与归属声明见 [NOTICE](NOTICE)。
 
-MIT 允许个人与商业使用、修改、复制、分发、再许可和销售，**不要求公开你的修改源码**。唯一核心义务是：在软件副本或重要部分中保留原版权声明与 MIT 许可文本。
+Apache-2.0 允许个人与商业使用、修改、复制、分发、再许可和销售，**不要求公开你的修改源码**，并且包含明确的专利授权条款。主要义务是：
+
+- 在软件副本或衍生作品中保留原版权声明、Apache-2.0 许可文本和 `NOTICE` 归属声明
+- 如果修改了文件，需在修改的文件中注明已修改
+- 不得使用项目名称、商标进行背书（许可证不授予商标使用权）
+- 若因专利诉讼攻击本项目，相关专利授权可能终止
+
+> 本项目 0.1.1 起采用 Apache License 2.0；此前已按 MIT 发布的版本副本仍适用其原许可。
 
 ### MIT、GPL、Apache 等协议怎么选
 
@@ -418,11 +425,11 @@ MIT 允许个人与商业使用、修改、复制、分发、再许可和销售�
 
 ### 本项目依赖的实际协议
 
-详细版权与完整许可文本见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)，App 内也可在 **设置 → 第三方开源许可 / Flutter 开源许可证** 查看。
+详细版权与完整许可文本见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 和 [`LICENSES/`](LICENSES/)（第三方 Apache-2.0 全文），App 内也可在 **设置 → 第三方开源许可 / Apache License 2.0（第三方组件） / Flutter 开源许可证** 查看。
 
 | 组件 | 用途 / 分发方式 | 协议 |
 |------|------------------|------|
-| 本项目代码 | App、脚本、文档 | MIT |
+| 本项目代码 | App、脚本、文档 | Apache-2.0 |
 | Flutter / Dart | 编译进 App | BSD-3-Clause 及 Dart SDK 第三方许可 |
 | `path_provider` 及平台实现 | 编译进 App（预留录音模块） | BSD-3-Clause |
 | `numpy` | Python 播放器依赖 | BSD-3-Clause 及捆绑组件许可 |
@@ -434,19 +441,19 @@ MIT 允许个人与商业使用、修改、复制、分发、再许可和销售�
 
 **结论：**
 
-- **Flutter App 自身**：当前直接依赖均为宽松许可（MIT/BSD/Apache 类），没有引入 GPL 代码，可用于闭源商业分发，但必须保留版权与许可声明。
+- **Flutter App 自身**：当前直接依赖均为宽松许可（MIT/BSD/Apache 类），与 Apache-2.0 兼容，没有引入 GPL 代码，可用于闭源商业分发，但必须保留版权、许可与 NOTICE 声明。
 - **Python 播放器**：依赖为 BSD/MIT/Apache-2.0，可商用；若打包成 exe 分发，必须随包附带这些许可文本、Apache-2.0 全文及 PortAudio 许可。
 - **FFmpeg**：本项目只是调用用户系统中的 `ffmpeg`，没有把它编进 App，因此当前仓库不承担 FFmpeg 二进制再分发义务。**如果你把 FFmpeg 打包进安装包，必须核查构建参数**：优先使用 LGPL 构建并履行对应义务，不要分发 `--enable-nonfree` 版本；GPL 构建的再分发会带来源码开放义务。
 
 ### 发布 GitHub 前检查
 
-- [x] 根目录包含 `LICENSE`（MIT）与 `THIRD_PARTY_NOTICES.md`。
-- [x] App 设置页可查看 MIT、第三方声明及 Flutter 许可证。
+- [x] 根目录包含 `LICENSE`（Apache-2.0）、`NOTICE`、`THIRD_PARTY_NOTICES.md` 与第三方许可目录 `LICENSES/`。
+- [x] App 设置页可查看本项目协议、NOTICE、第三方声明及 Flutter 许可证。
 - [x] `.gitignore` 已排除密钥库、`key.properties`、Python 虚拟环境与构建产物。
-- [x] `LICENSE` 版权人已设置为 `Wtoy-deep`。
+- [x] `LICENSE` / `NOTICE` 版权人已设置为 `Wtoy-deep`。
 - [ ] 确认 `assets/app_icon.png` 的来源和商用授权；如使用第三方图标，补充其许可。
 - [ ] 检查 Git 历史中是否曾提交签名密钥、密码、个人隐私地址或其他敏感信息。
-- [ ] 在 GitHub 仓库 Settings 中添加 About、Topics，并确认 License 被识别为 MIT。
+- [ ] 在 GitHub 仓库 Settings 中添加 About、Topics，并确认 License 被识别为 Apache-2.0。
 
 ### 商业上架前仍需你完成
 

@@ -11,6 +11,8 @@ import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.util.Log
@@ -57,6 +59,7 @@ class MainActivity : FlutterActivity() {
     private var captureSource = "none"
 
     private var pendingStartAfterProjection = false
+    private var pendingStartAfterPermission = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -73,6 +76,7 @@ class MainActivity : FlutterActivity() {
                     }
                     "stopCapture" -> handleStopCapture(result)
                     "checkPermissions" -> result.success(checkAllPermissions())
+                    "requestAudioPermission" -> handleRequestAudioPermission(result)
                     else -> result.notImplemented()
                 }
             }
@@ -119,6 +123,27 @@ class MainActivity : FlutterActivity() {
         )
     }
 
+    /**
+     * 应用进入时提前申请 RECORD_AUDIO 权限。
+     * 该权限是 Android AudioPlaybackCapture 捕获系统播放声和麦克风录音共同需要的，
+     * 这里只申请权限，不会启动任何 AudioRecord。
+     */
+    private fun handleRequestAudioPermission(result: MethodChannel.Result) {
+        if (ContextCompat.checkSelfPermission(
+                this, Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            result.success(true)
+            return
+        }
+        ActivityCompat.requestPermissions(
+            this,
+            arrayOf(Manifest.permission.RECORD_AUDIO),
+            REQUEST_AUDIO_PERMISSIONS
+        )
+        result.success(false)
+    }
+
     // ================================================================
     // 启动捕获 —— 只捕获系统播放声
     // ================================================================
@@ -147,6 +172,9 @@ class MainActivity : FlutterActivity() {
                 this, Manifest.permission.RECORD_AUDIO
             ) != PackageManager.PERMISSION_GRANTED
         ) {
+            // AudioPlaybackCapture 需要 RECORD_AUDIO 权限，但这里只捕获系统播放声，
+            // 不会启动麦克风；授权后自动继续 MediaProjection 流程，无需再次点击“开启直播”
+            pendingStartAfterPermission = true
             ActivityCompat.requestPermissions(
                 this,
                 arrayOf(Manifest.permission.RECORD_AUDIO),
@@ -156,59 +184,110 @@ class MainActivity : FlutterActivity() {
             return
         }
 
-        // 已有 MediaProjection token → 直接启动 AudioRecord
+        result.success(startProjectionOrPlaybackCapture())
+    }
+
+    /**
+     * 启动系统播放声捕获：
+     *  - 已有 MediaProjection token → 确保前台服务就绪后直接启动 AudioRecord
+     *  - 否则先请求 MediaProjection 授权；用户同意后再启动 mediaProjection 前台服务
+     *
+     * 注意：Android 14 要求 mediaProjection 类型前台服务必须在用户授权后启动，
+     * 否则 startForeground() 会因缺少 PROJECT_MEDIA 授权而失败，导致首次开启直播失败。
+     */
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun startProjectionOrPlaybackCapture(): Boolean {
         if (mediaProjection != null) {
-            if (tryStartPlaybackCaptureInternal()) {
-                result.success(true)
-            } else {
-                result.success(false)
-            }
-            return
+            startForegroundServiceThen { tryStartPlaybackCaptureInternal() }
+            return false
         }
 
-        // 发起 MediaProjection 系统弹窗
-        AudioCaptureService.start(this)
+        // 发起 MediaProjection 系统弹窗（此时先不启动 mediaProjection 前台服务）
         mediaProjectionManager = getSystemService(
             Context.MEDIA_PROJECTION_SERVICE
         ) as MediaProjectionManager
         val intent = mediaProjectionManager?.createScreenCaptureIntent()
-        startActivityForResult(intent, REQUEST_MEDIA_PROJECTION)
+        if (intent == null) {
+            sendCaptureError("无法创建系统音频捕获授权请求")
+            return false
+        }
         pendingStartAfterProjection = true
-        result.success(false)
+        startActivityForResult(intent, REQUEST_MEDIA_PROJECTION)
+        return false
+    }
+
+    /**
+     * 启动 mediaProjection 前台服务，并等待 startForeground() 完成后再执行 action。
+     * Android 14 要求调用 getMediaProjection() 前，mediaProjection 前台服务必须已经在前台。
+     */
+    private fun startForegroundServiceThen(action: () -> Unit) {
+        Log.d(TAG, "启动 mediaProjection 前台服务并等待就绪")
+        AudioCaptureService.start(this)
+        val handler = Handler(Looper.getMainLooper())
+        val deadline = System.currentTimeMillis() + 5000
+        val check = object : Runnable {
+            override fun run() {
+                if (AudioCaptureService.isForeground) {
+                    Log.d(TAG, "mediaProjection 前台服务已就绪")
+                    action()
+                } else if (System.currentTimeMillis() >= deadline) {
+                    Log.e(TAG, "mediaProjection 前台服务启动超时")
+                    sendCaptureError("音频捕获服务启动失败")
+                } else {
+                    handler.postDelayed(this, 20)
+                }
+            }
+        }
+        handler.post(check)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_MEDIA_PROJECTION) {
             if (resultCode == Activity.RESULT_OK && data != null) {
-                val mp = mediaProjectionManager?.getMediaProjection(resultCode, data)
-                if (mp != null) {
-                    mediaProjection = mp
-                    Log.d(TAG, "MediaProjection 授权成功")
-                    mp.registerCallback(object : MediaProjection.Callback() {
-                        override fun onStop() {
-                            Log.d(TAG, "MediaProjection 已停止")
-                            mediaProjection = null
-                            isCapturing = false
-                            captureSource = "none"
-                            AudioCaptureService.stop(this@MainActivity)
-                        }
-                    }, null)
-
-                    if (pendingStartAfterProjection) {
-                        pendingStartAfterProjection = false
-                        Thread { tryStartPlaybackCaptureInternal() }.start()
+                val grantedResultCode = resultCode
+                val grantedData = data
+                // 用户已授权 MediaProjection：此时才能启动 mediaProjection 前台服务，
+                // 等服务进入前台后再调用 getMediaProjection()
+                startForegroundServiceThen {
+                    val mp = try {
+                        mediaProjectionManager?.getMediaProjection(
+                            grantedResultCode, grantedData
+                        )
+                    } catch (e: Exception) {
+                        Log.e(TAG, "getMediaProjection 失败", e)
+                        null
                     }
-                } else {
-                    AudioCaptureService.stop(this)
-                    Log.e(TAG, "MediaProjection token 无效")
-                    sendCaptureError("MediaProjection 创建失败")
+                    if (mp != null) {
+                        mediaProjection = mp
+                        Log.d(TAG, "MediaProjection 授权成功")
+                        mp.registerCallback(object : MediaProjection.Callback() {
+                            override fun onStop() {
+                                Log.d(TAG, "MediaProjection 已停止")
+                                mediaProjection = null
+                                isCapturing = false
+                                captureSource = "none"
+                                AudioCaptureService.stop(this@MainActivity)
+                            }
+                        }, null)
+
+                        if (pendingStartAfterProjection) {
+                            pendingStartAfterProjection = false
+                            Thread { tryStartPlaybackCaptureInternal() }.start()
+                        }
+                    } else {
+                        pendingStartAfterProjection = false
+                        AudioCaptureService.stop(this)
+                        Log.e(TAG, "MediaProjection token 无效")
+                        sendCaptureError("MediaProjection 创建失败")
+                    }
                 }
             } else {
+                val wasPending = pendingStartAfterProjection
+                pendingStartAfterProjection = false
                 AudioCaptureService.stop(this)
                 Log.w(TAG, "用户拒绝 MediaProjection 授权")
-                if (pendingStartAfterProjection) {
-                    pendingStartAfterProjection = false
+                if (wasPending) {
                     sendCaptureError("需要您在系统弹窗中点击「允许」才能捕获系统播放声音")
                 }
             }
@@ -326,6 +405,8 @@ class MainActivity : FlutterActivity() {
 
     private fun handleStopCapture(result: MethodChannel.Result) {
         try {
+            pendingStartAfterPermission = false
+            pendingStartAfterProjection = false
             isCapturing = false
             captureThread?.join(1500)
             captureThread = null
@@ -355,7 +436,22 @@ class MainActivity : FlutterActivity() {
                 val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
                 Log.d(TAG, "RECORD_AUDIO: $granted")
                 if (!granted) {
-                    sendCaptureError("需要录音权限才能捕获系统播放声音")
+                    val wasPending = pendingStartAfterPermission
+                    pendingStartAfterPermission = false
+                    // 仅在“开启直播”触发的权限请求被拒绝时通知捕获失败；
+                    // 启动时提前申请被拒绝不报错，用户之后仍可再次开启直播并授权。
+                    if (wasPending) {
+                        sendCaptureError("需要录音权限才能捕获系统播放声音（仅用于系统音频捕获，不会使用麦克风）")
+                    }
+                } else if (pendingStartAfterPermission) {
+                    pendingStartAfterPermission = false
+                    // 权限授予后自动继续 MediaProjection 授权，无需再次点击“开启直播”。
+                    // 延迟到权限弹窗完全关闭后再启动 Activity，避免首次启动授权失败。
+                    Handler(Looper.getMainLooper()).post {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            startProjectionOrPlaybackCapture()
+                        }
+                    }
                 }
             }
         }
