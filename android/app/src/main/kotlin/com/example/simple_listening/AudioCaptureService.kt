@@ -1,4 +1,4 @@
-package com.example.audio_app
+package com.example.simple_listening
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -23,8 +23,8 @@ class AudioCaptureService : Service() {
         private const val CHANNEL_ID = "audio_capture_channel"
         private const val NOTIFICATION_ID = 10001
 
-        const val ACTION_START = "com.example.audio_app.ACTION_START"
-        const val ACTION_STOP = "com.example.audio_app.ACTION_STOP"
+        const val ACTION_START = "com.example.simple_listening.ACTION_START"
+        const val ACTION_STOP = "com.example.simple_listening.ACTION_STOP"
 
         /** startForeground() 是否已完成，供 MainActivity 等待服务就绪后再调用 getMediaProjection() */
         @Volatile

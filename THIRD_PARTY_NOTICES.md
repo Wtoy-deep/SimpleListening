@@ -1,6 +1,6 @@
 # 第三方开源许可声明 / Third-Party Notices
 
-本文件适用于 `SimpleListening`（开发包名 `audio_app`）项目。项目自身代码以 **Apache License 2.0** 发布，版权人为 **Wtoy-deep**，详见根目录 `LICENSE` 与 `NOTICE`。
+本文件适用于 `SimpleListening`（开发包名 `simple_listening`）项目。项目自身代码以 **Apache License 2.0** 发布，版权人为 **Wtoy-deep**，详见根目录 `LICENSE` 与 `NOTICE`。
 
 本文件按分发方式区分：
 

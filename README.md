@@ -97,7 +97,7 @@ stateDiagram-v2
 ## 目录结构
 
 ```
-audio_app/
+SimpleListening/
 ├── lib/
 │   ├── main.dart                     # 主界面、状态管理、两个核心按钮
 │   ├── settings_page.dart            # 设置、Apache/第三方许可、隐私与免责声明
@@ -110,7 +110,7 @@ audio_app/
 ├── android/
 │   └── app/src/main/
 │       ├── AndroidManifest.xml       # 权限、前台服务、网络安全配置
-│       └── kotlin/com/example/audio_app/
+│       └── kotlin/com/example/simple_listening/
 │           ├── MainActivity.kt       # MethodChannel/EventChannel、音频采集
 │           └── AudioCaptureService.kt# MediaProjection 必需的前台服务
 ├── audio_player.py                   # Windows/桌面端低资源 WebSocket 播放器（可选）
@@ -174,7 +174,7 @@ flutter build apk --release
 
 # 构建 Linux 桌面版
 flutter build linux --release
-# 产物：build/linux/x64/release/bundle/audio_app
+# 产物：build/linux/x64/release/bundle/SimpleListening
 ```
 
 ### Linux 音频服务检查
@@ -458,7 +458,7 @@ Apache-2.0 允许个人与商业使用、修改、复制、分发、再许可和
 ### 商业上架前仍需你完成
 
 1. **正式签名**：当前 Android `release` 构建仍使用 debug 签名，只能用于测试，**不能用于正式上架**。请生成自己的 keystore，配置 `key.properties`（已被 `.gitignore` 排除），并妥善备份。
-2. **应用包名**：当前为 `com.example.audio_app`，正式发布前应改为你自己的唯一 applicationId。
+2. **应用包名**：当前为 `com.example.simple_listening`，正式发布前应改为你自己的唯一 applicationId。
 3. **应用名称与图标**：确认不侵犯他人商标/版权。
 4. **隐私政策**：App 涉及麦克风、MediaProjection、局域网传输，上架商店通常需要隐私政策并说明数据用途；本项目不收集、不上传个人数据，但局域网音频流本身无加密、无鉴权。
 5. **安全提示**：默认 `0.0.0.0:8080` 无身份验证，请勿在公共网络使用；商业部署建议增加配对码、TLS 或访问控制。

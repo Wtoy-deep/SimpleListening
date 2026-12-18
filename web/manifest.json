@@ -1,6 +1,6 @@
 {
-    "name": "audio_app",
-    "short_name": "audio_app",
+    "name": "SimpleListening",
+    "short_name": "SimpleListening",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

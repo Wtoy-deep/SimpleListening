@@ -1,4 +1,4 @@
-name: audio_app
+name: simple_listening
 description: "Real-time audio capture and broadcast app."
 publish_to: 'none'
 version: 0.1.1+2

@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.audio_app"
+    namespace = "com.example.simple_listening"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,7 +15,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.audio_app"
+        applicationId = "com.example.simple_listening"
         minSdk = flutter.minSdkVersion  // Android 6.0+ - AudioRecord + MediaProjection
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

@@ -1,4 +1,4 @@
-package com.example.audio_app
+package com.example.simple_listening
 
 import android.Manifest
 import android.app.Activity
